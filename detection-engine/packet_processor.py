@@ -35,11 +35,8 @@ def get_protocol(packet):
     if UDP in packet:
         return "UDP"
 
-    if ICMP in packet:
+    if ICMP in packet or _ICMPv6 in packet:
         return "ICMP"
-
-    if _ICMPv6 in packet:
-        return "ICMPv6"
 
     if IPv6 in packet:
         return "IPv6"
@@ -306,6 +303,7 @@ def process_packet(packet, interface=None):
             "dst_port": int(udp.dport),
         })
 
+
     # --------------------------------------------------
     # ICMP Information
     # --------------------------------------------------
@@ -315,20 +313,19 @@ def process_packet(packet, interface=None):
         icmp = packet[ICMP]
 
         packet_event.update({
-
             "icmp_type": int(icmp.type),
             "icmp_code": int(icmp.code),
         })
 
-    elif ICMPv6 in packet:
+    elif _ICMPv6 in packet:
 
-        icmp = packet[ICMPv6]
+        icmp = packet[_ICMPv6]
 
         packet_event.update({
-
             "icmp_type": int(icmp.type),
             "icmp_code": int(icmp.code),
         })
+
 
     # --------------------------------------------------
     # DNS Information

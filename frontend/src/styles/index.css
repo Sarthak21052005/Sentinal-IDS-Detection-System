@@ -405,3 +405,35 @@ td {
     flex-wrap: wrap;
   }
 }
+
+
+/* Live backend connection status */
+
+.system-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transition: color 0.2s ease;
+}
+
+.system-indicator.connected {
+  color: #22c55e;
+}
+
+.system-indicator.disconnected {
+  color: #ef4444;
+}
+
+.system-indicator.checking {
+  color: #eab308;
+}
+
+.system-indicator.checking svg {
+  animation: api-spin 1.5s linear infinite;
+}
+
+@keyframes api-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

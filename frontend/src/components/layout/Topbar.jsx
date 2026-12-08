@@ -1,7 +1,38 @@
 
-import { Bell, ShieldCheck } from 'lucide-react'
+import {
+  Bell,
+  ShieldCheck,
+  Wifi,
+  WifiOff,
+  LoaderCircle,
+} from 'lucide-react'
+
+import useApiHealth from '../../hooks/useApiHealth'
 
 export default function Topbar() {
+  const { status } = useApiHealth()
+
+  const statusConfig = {
+    checking: {
+      label: 'Checking API...',
+      icon: LoaderCircle,
+      className: 'checking',
+    },
+    connected: {
+      label: 'Backend Connected',
+      icon: Wifi,
+      className: 'connected',
+    },
+    disconnected: {
+      label: 'Backend Disconnected',
+      icon: WifiOff,
+      className: 'disconnected',
+    },
+  }
+
+  const currentStatus = statusConfig[status]
+  const StatusIcon = currentStatus.icon
+
   return (
     <header className="topbar">
       <div>
@@ -14,9 +45,13 @@ export default function Topbar() {
       </div>
 
       <div className="topbar-actions">
-        <div className="system-indicator">
-          <span className="status-dot" />
-          API integration pending
+        <div
+          className={`system-indicator ${currentStatus.className}`}
+          role="status"
+          aria-live="polite"
+        >
+          <StatusIcon size={15} />
+          <span>{currentStatus.label}</span>
         </div>
 
         <button className="icon-button" aria-label="Notifications">

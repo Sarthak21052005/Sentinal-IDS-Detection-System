@@ -1,6 +1,7 @@
 
 import json
 import threading
+import time
 from pathlib import Path
 import importlib.util
 
@@ -68,11 +69,24 @@ class ThreatScoring:
 # --------------------------------------------------
 
 class DetectionEngine:
+    """
+    Central detection engine for SENTINAL.
 
-    def __init__(self):
+    Maintains interface-specific ARP mappings and
+    generates security events for conflicting ARP replies.
+    """
 
+    def __init__(self, conflict_alert_cooldown=60):
+
+        # Key format: (interface, IP address)
         self.arp_table = {}
-        self.reported_conflicts = set()
+
+        # Key format:
+        # (interface, IP, previous MAC, observed MAC)
+        # Value: last alert time (monotonic clock)
+        self.reported_conflicts = {}
+
+        self.conflict_alert_cooldown = conflict_alert_cooldown
 
         self.lock = threading.Lock()
 
@@ -95,7 +109,6 @@ class DetectionEngine:
         """
 
         score = ThreatScoring.calculate_score(event_type)
-
         severity = ThreatScoring.get_severity(score)
 
         packet_details = json.dumps(
@@ -104,47 +117,37 @@ class DetectionEngine:
         )
 
         return {
-
-            # Original packet timestamp
             "timestamp": packet_event.get("timestamp"),
 
-            # Event identification
             "event_type": event_type,
 
-            # Network addressing
             "source_ip": packet_event.get("src_ip"),
             "destination_ip": packet_event.get("dst_ip"),
 
             "source_mac": packet_event.get("src_mac"),
             "destination_mac": packet_event.get("dst_mac"),
 
-            # Protocol information
             "protocol": packet_event.get("protocol"),
 
             "source_port": packet_event.get("src_port"),
             "destination_port": packet_event.get("dst_port"),
 
-            # Packet information
             "packet_size": packet_event.get("packet_size"),
             "interface": packet_event.get("interface"),
 
-            # ARP information
             "arp_operation": packet_event.get("arp_op"),
 
             "previous_mac": previous_mac,
             "observed_mac": observed_mac,
 
-            # Complete packet metadata
             "packet_details": packet_details,
 
-            # Threat assessment
             "threat_score": score,
             "severity": severity,
 
             "detection_method": detection_method,
             "description": description,
 
-            # Response information
             "response_action": "NONE",
             "response_status": "NOT_APPLICABLE",
         }
@@ -157,59 +160,85 @@ class DetectionEngine:
         """
         Detect conflicting IP-to-MAC mappings from ARP replies.
 
-        The first observed mapping is treated as the baseline.
-        A different MAC advertising the same IP generates
-        a security event.
+        Mappings are maintained separately for each interface.
+
+        The first observed mapping becomes a learned baseline.
+        Conflicting advertisements generate security events.
+
+        IMPORTANT:
+        A conflicting MAC does not automatically replace the
+        learned baseline. This prevents an observed conflict
+        from silently becoming the new trusted mapping.
         """
 
         if packet_event.get("protocol") != "ARP":
             return None
 
-        # Only process ARP replies.
+        # Process ARP replies only.
         if packet_event.get("arp_op") != 2:
             return None
 
         source_ip = packet_event.get("src_ip")
         source_mac = packet_event.get("src_mac")
+        interface = packet_event.get("interface") or "UNKNOWN"
 
         if not source_ip or not source_mac:
             return None
 
+        normalized_mac = source_mac.strip().lower()
+
+        if not normalized_mac:
+            return None
+
+        # Interface-specific mapping key.
+        mapping_key = (interface, source_ip)
+
+        current_time = time.monotonic()
+
         with self.lock:
 
-            previous_mac = self.arp_table.get(source_ip)
+            previous_mac = self.arp_table.get(mapping_key)
 
-            # First observation: learn the mapping.
+            # First observation: learn the baseline.
             if previous_mac is None:
 
-                self.arp_table[source_ip] = source_mac
+                self.arp_table[mapping_key] = normalized_mac
 
                 return None
 
-            # No conflict: refresh the mapping.
-            if previous_mac.lower() == source_mac.lower():
-
+            # Same MAC: legitimate matching observation.
+            if previous_mac == normalized_mac:
                 return None
 
             conflict_key = (
+                interface,
                 source_ip,
-                previous_mac.lower(),
-                source_mac.lower()
+                previous_mac,
+                normalized_mac
             )
 
-            # Avoid repeatedly reporting the same conflict.
-            if conflict_key in self.reported_conflicts:
+            last_alert_time = self.reported_conflicts.get(
+                conflict_key
+            )
 
+            # Suppress repeated alerts during the cooldown.
+            if (
+                last_alert_time is not None
+                and current_time - last_alert_time
+                < self.conflict_alert_cooldown
+            ):
                 return None
 
-            self.reported_conflicts.add(conflict_key)
+            # Record the alert time.
+            self.reported_conflicts[conflict_key] = current_time
 
-            self.arp_table[source_ip] = source_mac
+            # Do NOT overwrite the original baseline here.
 
         description = (
             f"Conflicting MAC advertisement detected for IP "
-            f"{source_ip}. Previously observed MAC: "
-            f"{previous_mac}; newly observed MAC: {source_mac}."
+            f"{source_ip} on interface {interface}. "
+            f"Previously observed MAC: {previous_mac}; "
+            f"newly observed MAC: {normalized_mac}."
         )
 
         return self.create_security_event(
@@ -218,7 +247,7 @@ class DetectionEngine:
             detection_method="ARP_MAPPING_CONFLICT",
             description=description,
             previous_mac=previous_mac,
-            observed_mac=source_mac
+            observed_mac=normalized_mac
         )
 
     # --------------------------------------------------
@@ -238,7 +267,6 @@ class DetectionEngine:
         arp_event = self.detect_arp_spoofing(packet_event)
 
         if arp_event:
-
             detected_events.append(arp_event)
 
         return detected_events

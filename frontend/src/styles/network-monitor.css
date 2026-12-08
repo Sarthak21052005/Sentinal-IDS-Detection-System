@@ -1,0 +1,400 @@
+
+/* =========================================
+   SENTINAL - NETWORK MONITOR
+========================================= */
+
+.network-monitor-page {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.network-monitor-heading {
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.traffic-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.traffic-toolbar button,
+.traffic-reset-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+
+.traffic-stats-grid {
+  margin-bottom: 0;
+}
+
+.traffic-stat-content {
+  min-width: 0;
+}
+
+.traffic-stat-content p {
+  margin: 0 0 7px;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.traffic-stat-content h3 {
+  margin: 0;
+  font-size: 22px;
+}
+
+.traffic-stat-blue {
+  color: #3b82f6;
+}
+
+.traffic-stat-purple {
+  color: #a78bfa;
+}
+
+.traffic-stat-orange {
+  color: #f59e0b;
+}
+
+.traffic-stat-green {
+  color: #22c55e;
+}
+
+.traffic-stat-red {
+  color: #ef4444;
+}
+
+.traffic-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.traffic-status-dot,
+.traffic-live-indicator span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ef4444;
+}
+
+.traffic-status.connected .traffic-status-dot {
+  background: #22c55e;
+}
+
+.traffic-content-card,
+.traffic-details-card {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.traffic-content-card {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.traffic-live-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.traffic-live-indicator.active span {
+  background: #22c55e;
+  box-shadow: 0 0 8px #22c55e80;
+}
+
+.traffic-filters {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.traffic-filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 150px;
+}
+
+.traffic-filter-field label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.traffic-filter-field select,
+.traffic-search-input {
+  min-height: 40px;
+  border: 1px solid #1e293b;
+  border-radius: 7px;
+  background: #111c2e;
+  color: #e2e8f0;
+}
+
+.traffic-filter-field select {
+  padding: 0 12px;
+}
+
+.traffic-search-field {
+  flex: 1;
+  min-width: 220px;
+}
+
+.traffic-search-input {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 11px;
+}
+
+.traffic-search-input svg {
+  flex-shrink: 0;
+  color: #64748b;
+}
+
+.traffic-search-input input {
+  width: 100%;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: #e2e8f0;
+}
+
+.traffic-search-input input::placeholder {
+  color: #64748b;
+}
+
+.traffic-reset-button {
+  min-height: 40px;
+}
+
+.traffic-table-wrapper {
+  max-height: 520px;
+  overflow: auto;
+}
+
+.traffic-table {
+  width: 100%;
+  min-width: 850px;
+  border-collapse: collapse;
+}
+
+.traffic-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #111c2e;
+  white-space: nowrap;
+}
+
+.traffic-table td {
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+.traffic-table .traffic-time {
+  font-variant-numeric: tabular-nums;
+}
+
+.traffic-endpoint {
+  font-family: monospace;
+}
+
+.traffic-protocol {
+  display: inline-flex;
+  padding: 4px 8px;
+  border-radius: 5px;
+  background: #111c2e;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.traffic-row-selected {
+  background: #111c2e;
+  outline: 1px solid #3b82f6;
+  outline-offset: -1px;
+}
+
+.traffic-table-message {
+  padding: 45px 15px;
+  text-align: center;
+  color: #64748b;
+  font-size: 14px;
+}
+
+.packet-details-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.packet-details-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.packet-details-heading h3 {
+  margin: 0 0 5px;
+  color: #f8fafc;
+}
+
+.packet-details-heading p {
+  margin: 0;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.packet-details-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid #1e293b;
+  border-radius: 7px;
+  background: transparent;
+  color: #e2e8f0;
+  cursor: pointer;
+}
+
+.packet-detail-section {
+  padding-bottom: 15px;
+  border-bottom: 1px solid #1e293b;
+}
+
+.packet-detail-section:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.packet-detail-section h4 {
+  margin: 0 0 12px;
+  color: #f8fafc;
+  font-size: 13px;
+}
+
+.packet-detail-content {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.packet-detail-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  font-size: 12px;
+}
+
+.packet-detail-row span {
+  color: #64748b;
+}
+
+.packet-detail-row strong {
+  max-width: 65%;
+  text-align: right;
+  overflow-wrap: anywhere;
+  font-family: monospace;
+  font-weight: 500;
+  color: #e2e8f0;
+}
+
+.packet-details-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 150px;
+  color: #64748b;
+  text-align: center;
+}
+
+.packet-details-empty p {
+  margin: 0;
+  font-size: 13px;
+}
+
+.packet-dns-answers {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin-top: 8px;
+  font-size: 12px;
+}
+
+.packet-dns-answers > strong {
+  color: #e2e8f0;
+}
+
+.packet-dns-answer {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 9px;
+  border-radius: 6px;
+  background: #111c2e;
+  overflow-wrap: anywhere;
+}
+
+.packet-dns-answer span {
+  font-family: monospace;
+  color: #cbd5e1;
+}
+
+@media (max-width: 768px) {
+  .network-monitor-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .traffic-toolbar {
+    width: 100%;
+  }
+
+  .traffic-filters {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .traffic-filter-field,
+  .traffic-search-field {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .traffic-reset-button {
+    align-self: flex-start;
+  }
+
+  .traffic-content-card {
+    padding: 14px;
+  }
+
+  .packet-detail-row {
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .packet-detail-row strong {
+    max-width: 100%;
+    text-align: left;
+  }
+}

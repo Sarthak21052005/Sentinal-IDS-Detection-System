@@ -1,0 +1,8 @@
+
+@import "tailwindcss";
+@import "./network-monitor.css";
+@import "./base.css";
+@import "./layout.css";
+@import "./components.css";
+@import "./dashboard.css";
+@import "./responsive.css";

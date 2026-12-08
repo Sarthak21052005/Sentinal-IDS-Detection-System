@@ -1,0 +1,518 @@
+
+/* =========================================
+   SENTINAL - REUSABLE COMPONENT STYLES
+========================================= */
+
+/* =========================================
+   SYSTEM / API CONNECTION INDICATOR
+========================================= */
+
+.system-indicator {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border: 1px solid #1e293b;
+  border-radius: 20px;
+  background: #111c2e;
+  color: #94a3b8;
+  font-size: 12px;
+}
+
+.system-indicator.connected {
+  color: #22c55e;
+  border-color: #14532d;
+}
+
+.system-indicator.disconnected {
+  color: #ef4444;
+  border-color: #7f1d1d;
+}
+
+.system-indicator.checking {
+  color: #f59e0b;
+  border-color: #78350f;
+}
+
+.system-indicator.checking svg {
+  animation: api-spin 1s linear infinite;
+}
+
+@keyframes api-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* =========================================
+   BUTTONS
+========================================= */
+
+.primary-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border: none;
+  border-radius: 8px;
+  background: #2563eb;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  transition: background 0.2s ease, opacity 0.2s ease;
+}
+
+.primary-button:hover {
+  background: #1d4ed8;
+}
+
+.primary-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+/* =========================================
+   DASHBOARD STATISTICS
+========================================= */
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+  margin-bottom: 24px;
+}
+
+.stat-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid #1e293b;
+  border-radius: 12px;
+  background: #0d1525;
+}
+
+.stat-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: #172554;
+  color: #60a5fa;
+}
+
+.stat-card p {
+  margin: 0 0 6px;
+  color: #94a3b8;
+  font-size: 12px;
+}
+
+.stat-card h3 {
+  margin: 0;
+  color: #f8fafc;
+  font-size: 25px;
+  font-weight: 700;
+}
+
+/* =========================================
+   CONTENT CARDS
+========================================= */
+
+.content-card {
+  padding: 22px;
+  border: 1px solid #1e293b;
+  border-radius: 12px;
+  background: #0d1525;
+}
+
+.section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.section-heading h3 {
+  margin: 0;
+  color: #f8fafc;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.section-heading p {
+  margin: 5px 0 0;
+  color: #64748b;
+  font-size: 12px;
+}
+
+/* =========================================
+   TABLES
+========================================= */
+
+.table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+th {
+  padding: 13px 14px;
+  border-bottom: 1px solid #1e293b;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+td {
+  padding: 15px 14px;
+  border-bottom: 1px solid #1e293b;
+  color: #cbd5e1;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+tbody tr:last-child td {
+  border-bottom: none;
+}
+
+tbody tr:hover {
+  background: #111c2e;
+}
+
+/* =========================================
+   THREAT SEVERITY LABELS
+========================================= */
+
+.severity {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 10px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.severity.high {
+  background: #450a0a;
+  color: #f87171;
+}
+
+.severity.critical {
+  background: #7f1d1d;
+  color: #fecaca;
+}
+
+.severity.medium {
+  background: #451a03;
+  color: #fbbf24;
+}
+
+.severity.low {
+  background: #052e16;
+  color: #4ade80;
+}
+
+/* =========================================
+   FILTERS
+========================================= */
+
+.filters {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.filters input,
+.filters select {
+  min-width: 150px;
+  padding: 10px 12px;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  outline: none;
+  background: #111c2e;
+  color: #e2e8f0;
+  font-size: 13px;
+}
+
+.filters input:focus,
+.filters select:focus {
+  border-color: #3b82f6;
+}
+
+.filters input::placeholder {
+  color: #64748b;
+}
+
+/* =========================================
+   ERROR MESSAGES
+========================================= */
+
+.error-message {
+  margin-bottom: 18px;
+  padding: 12px 16px;
+  border: 1px solid #7f1d1d;
+  border-radius: 8px;
+  background: #450a0a;
+  color: #fca5a5;
+  font-size: 13px;
+}
+
+
+/* =========================================
+   CLICKABLE EVENT ROWS
+========================================= */
+
+.clickable-row {
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.clickable-row:hover {
+  background: #172554 !important;
+}
+
+/* =========================================
+   SECONDARY AND BACK BUTTONS
+========================================= */
+
+.secondary-button,
+.back-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 15px;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  background: #111c2e;
+  color: #cbd5e1;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.secondary-button:hover,
+.back-button:hover {
+  border-color: #3b82f6;
+  background: #172554;
+  color: #ffffff;
+}
+
+.back-button {
+  padding: 0;
+  margin-bottom: 14px;
+  border: none;
+  background: transparent;
+}
+
+/* =========================================
+   INCIDENT OVERVIEW
+========================================= */
+
+.incident-overview {
+  margin-bottom: 22px;
+}
+
+.incident-overview-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid #1e293b;
+}
+
+.incident-title {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.incident-main-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  background: #450a0a;
+  color: #f87171;
+}
+
+.incident-title h3 {
+  margin: 0 0 5px;
+  color: #f8fafc;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.incident-title p {
+  margin: 0;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.incident-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+  padding-top: 20px;
+}
+
+.incident-summary-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.incident-summary-grid span {
+  color: #64748b;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.incident-summary-grid strong {
+  overflow-wrap: anywhere;
+  color: #f8fafc;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* =========================================
+   INCIDENT DETAIL SECTIONS
+========================================= */
+
+.incident-section {
+  margin-bottom: 20px;
+}
+
+.incident-section-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 20px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #1e293b;
+  color: #60a5fa;
+}
+
+.incident-section-heading h3 {
+  margin: 0;
+  color: #f8fafc;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.incident-details-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 30px;
+  row-gap: 20px;
+}
+
+.incident-detail-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.incident-field-label {
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.incident-field-value {
+  overflow-wrap: anywhere;
+  color: #e2e8f0;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.incident-description {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.incident-description p {
+  margin: 0;
+  color: #cbd5e1;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+/* =========================================
+   RAW PACKET DETAILS
+========================================= */
+
+.packet-details {
+  max-height: 450px;
+  overflow: auto;
+  margin: 0;
+  padding: 18px;
+  border: 1px solid #1e293b;
+  border-radius: 8px;
+  background: #080f1d;
+  color: #93c5fd;
+  font-family: 'Consolas', 'Courier New', monospace;
+  font-size: 12px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* =========================================
+   RESPONSIVE INCIDENT DETAILS
+========================================= */
+
+@media (max-width: 900px) {
+  .incident-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .incident-overview-top {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .incident-summary-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+
+  .incident-details-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .incident-description {
+    grid-column: auto;
+  }
+}
+

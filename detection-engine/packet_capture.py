@@ -3,11 +3,12 @@ import argparse
 import json
 import logging
 import sys
+import threading
 from pathlib import Path
 
-from scapy.all import sniff, get_if_list
+from scapy.all import sniff, get_if_list, AsyncSniffer
 
-# Add the project root and detection-engine directory to Python's import path.
+# Add project directories to Python's import path.
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DETECTION_ENGINE_DIR = Path(__file__).resolve().parent
 
@@ -27,56 +28,72 @@ logger = logging.getLogger("SENTINAL.PacketCapture")
 
 
 class PacketCapture:
-    def __init__(self, interface="enp0s8"):
+
+    def __init__(self, interface="enp0s8", detection_engine=None):
         self.interface = interface
         self.packet_count = 0
-        self.detection_engine = DetectionEngine()
+
+        # Allow multiple interfaces to share one detection engine.
+        self.detection_engine = (
+            detection_engine if detection_engine is not None
+            else DetectionEngine()
+        )
+
+        # Background capture instance.
+        self.sniffer = None
+
+        # Protect packet counter when processing concurrently.
+        self.counter_lock = threading.Lock()
 
     def process_captured_packet(self, packet):
         """Process a captured packet and check it for security threats."""
 
-        event = process_packet(packet)
-
-        if event is None:
-            return
-
-        self.packet_count += 1
-
-        logger.info(
-            "Packet #%s | %s | %s -> %s",
-            self.packet_count,
-            event["protocol"],
-            event["src_ip"],
-            event["dst_ip"],
-        )
-
-        # Send normalized packet metadata to the detection engine.
         try:
+            event = process_packet(packet)
+
+            if event is None:
+                return
+
+            with self.counter_lock:
+                self.packet_count += 1
+                current_count = self.packet_count
+
+            logger.info(
+                "Packet #%s | Interface: %s | %s | %s -> %s",
+                current_count,
+                self.interface,
+                event["protocol"],
+                event["src_ip"],
+                event["dst_ip"]
+            )
+
+            # Run detection and save any generated security event.
             security_event = self.detection_engine.process_packet(event)
 
             if security_event is not None:
                 logger.warning(
-                    "THREAT DETECTED | %s | Severity: %s | Score: %s | Database ID: %s",
+                    "THREAT DETECTED | %s | Severity: %s | "
+                    "Score: %s | Database ID: %s",
                     security_event["event_type"],
                     security_event["severity"],
                     security_event["threat_score"],
-                    security_event.get("database_id"),
+                    security_event.get("database_id")
                 )
+
+            # Print normalized packet information.
+            print(
+                json.dumps(event, indent=2),
+                flush=True
+            )
 
         except Exception:
             logger.exception(
-                "Detection or database logging failed for packet #%s",
-                self.packet_count
+                "Packet processing failed on interface %s",
+                self.interface
             )
 
-        print(json.dumps(event, indent=2))
-
-    def start_capture(self, count=0):
-        """
-        Start live packet capture.
-
-        count=0 means capture continuously until interrupted.
-        """
+    def _validate_interface(self):
+        """Verify that the requested network interface exists."""
 
         available_interfaces = get_if_list()
 
@@ -85,6 +102,91 @@ class PacketCapture:
                 f"Interface '{self.interface}' not found. "
                 f"Available interfaces: {available_interfaces}"
             )
+
+    def start_background(self):
+        """
+        Start non-blocking packet capture.
+
+        Intended for integration with FastAPI lifespan.
+        """
+
+        self._validate_interface()
+
+        if self.sniffer is not None and self.sniffer.running:
+            logger.warning(
+                "Capture already running on %s",
+                self.interface
+            )
+            return
+
+        logger.info(
+            "Starting background packet capture on %s",
+            self.interface
+        )
+
+        self.sniffer = AsyncSniffer(
+            iface=self.interface,
+            prn=self.process_captured_packet,
+            store=False
+        )
+
+        try:
+            self.sniffer.start()
+
+            logger.info(
+                "Background packet capture started on %s",
+                self.interface
+            )
+
+        except Exception:
+            self.sniffer = None
+
+            logger.exception(
+                "Could not start packet capture on %s",
+                self.interface
+            )
+
+            raise
+
+    def stop_background(self):
+        """Stop background packet capture gracefully."""
+
+        if self.sniffer is None:
+            return
+
+        if self.sniffer.running:
+            logger.info(
+                "Stopping packet capture on %s",
+                self.interface
+            )
+
+            try:
+                self.sniffer.stop()
+            except Exception:
+                logger.exception(
+                    "Error stopping packet capture on %s",
+                    self.interface
+                )
+                raise
+
+        logger.info(
+            "Capture stopped on %s. Total packets processed: %s",
+            self.interface,
+            self.packet_count
+        )
+
+        self.sniffer = None
+
+    def start_capture(self, count=0):
+        """
+        Start blocking packet capture.
+
+        Used by the standalone CLI.
+
+        count=0 means unlimited capture.
+        """
+
+        self._validate_interface()
 
         logger.info(
             "Starting SENTINAL packet capture on %s",
@@ -108,8 +210,8 @@ class PacketCapture:
             logger.info("Packet capture stopped by user.")
 
         except PermissionError:
-            logger.error(
-                "Permission denied. Packet capture needs "
+            logger.exception(
+                "Permission denied. Packet capture requires "
                 "appropriate network capture privileges."
             )
             raise
@@ -122,6 +224,7 @@ class PacketCapture:
 
 
 def main():
+
     parser = argparse.ArgumentParser(
         description="SENTINAL live packet capture"
     )
@@ -144,8 +247,13 @@ def main():
     if args.count < 0:
         parser.error("--count cannot be negative")
 
-    capture = PacketCapture(interface=args.interface)
-    capture.start_capture(count=args.count)
+    capture = PacketCapture(
+        interface=args.interface
+    )
+
+    capture.start_capture(
+        count=args.count
+    )
 
 
 if __name__ == "__main__":

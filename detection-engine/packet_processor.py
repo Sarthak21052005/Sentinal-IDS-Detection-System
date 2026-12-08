@@ -2,144 +2,338 @@
 from datetime import datetime, timezone
 
 from scapy.all import (
+    IP,
+    IPv6,
+    TCP,
+    UDP,
+    ICMP,
+    ICMPv6,
     ARP,
     DNS,
     DNSQR,
     DNSRR,
     Ether,
-    IP,
-    IPv6,
-    TCP,
-    UDP,
 )
 
 
-def _decode_dns_name(value):
-    """Convert DNS byte strings into readable text."""
-    if isinstance(value, bytes):
-        return value.rstrip(b"\x00").decode("utf-8", errors="replace")
-    return str(value) if value is not None else None
+# --------------------------------------------------
+# Protocol Identification
+# --------------------------------------------------
+
+def get_protocol(packet):
+    """Identify the primary protocol carried by a packet."""
+
+    if ARP in packet:
+        return "ARP"
+
+    if DNS in packet:
+        return "DNS"
+
+    if TCP in packet:
+        return "TCP"
+
+    if UDP in packet:
+        return "UDP"
+
+    if ICMP in packet:
+        return "ICMP"
+
+    if ICMPv6 in packet:
+        return "ICMPv6"
+
+    if IPv6 in packet:
+        return "IPv6"
+
+    if IP in packet:
+        return "IP"
+
+    return "OTHER"
 
 
-def process_packet(packet):
+# --------------------------------------------------
+# Capture Timestamp
+# --------------------------------------------------
+
+def get_packet_timestamp(packet):
     """
-    Extract and normalize packet metadata.
+    Get the original Scapy packet capture timestamp.
 
-    Returns a dictionary or None if the packet has no
-    supported network-layer information.
+    Falls back to the current UTC time if unavailable.
     """
 
-    event = {
-        "timestamp": datetime.fromtimestamp(
-            float(packet.time), tz=timezone.utc
-        ).isoformat(),
-        "src_mac": None,
-        "dst_mac": None,
+    try:
+        return datetime.fromtimestamp(
+            float(packet.time),
+            tz=timezone.utc
+        ).isoformat()
+
+    except (AttributeError, TypeError, ValueError, OverflowError):
+
+        return datetime.now(timezone.utc).isoformat()
+
+
+# --------------------------------------------------
+# DNS Information
+# --------------------------------------------------
+
+def get_dns_details(packet):
+    """Extract DNS query and response information."""
+
+    if DNS not in packet:
+        return None
+
+    dns = packet[DNS]
+
+    query_name = None
+    query_type = None
+    answers = []
+
+    if DNSQR in packet:
+
+        query = packet[DNSQR]
+
+        query_name = query.qname.decode(
+            "utf-8",
+            errors="replace"
+        ).rstrip(".")
+
+        query_type = query.qtype
+
+    if dns.ancount:
+
+        current = dns.an
+
+        for _ in range(dns.ancount):
+
+            if not isinstance(current, DNSRR):
+                break
+
+            answers.append({
+                "name": current.rrname.decode(
+                    "utf-8",
+                    errors="replace"
+                ).rstrip(".") if isinstance(
+                    current.rrname, bytes
+                ) else str(current.rrname).rstrip("."),
+
+                "type": current.type,
+
+                "data": str(current.rdata),
+            })
+
+            current = current.payload
+
+    return {
+        "transaction_id": dns.id,
+        "is_response": bool(dns.qr),
+        "query_name": query_name,
+        "query_type": query_type,
+        "response_code": dns.rcode,
+        "answers": answers,
+    }
+
+
+# --------------------------------------------------
+# Main Packet Processor
+# --------------------------------------------------
+
+def process_packet(packet, interface=None):
+    """
+    Convert a Scapy packet into normalized SENTINAL metadata.
+
+    Args:
+        packet: Captured Scapy packet.
+        interface: Network interface on which it was captured.
+
+    Returns:
+        Normalized packet dictionary, or None for unsupported packets.
+    """
+
+    # Currently support ARP, IPv4 and IPv6 packets.
+    if not (
+        packet.haslayer(IP)
+        or packet.haslayer(IPv6)
+        or packet.haslayer(ARP)
+    ):
+        return None
+
+    packet_event = {
+
+        # Capture information
+        "timestamp": get_packet_timestamp(packet),
+        "interface": interface or "UNKNOWN",
+
+        # Protocol information
+        "protocol": get_protocol(packet),
+        "ip_version": None,
+        "transport_protocol": None,
+
+        # Network addressing
         "src_ip": None,
         "dst_ip": None,
-        "protocol": "OTHER",
+
+        # Ethernet addressing
+        "src_mac": None,
+        "dst_mac": None,
+
+        # Transport ports
         "src_port": None,
         "dst_port": None,
+
+        # Packet information
         "packet_size": len(packet),
-        "arp": None,
+        "ttl": None,
+
+        # TCP information
+        "tcp_flags": None,
+
+        # ICMP information
+        "icmp_type": None,
+        "icmp_code": None,
+
+        # ARP information
+        "arp_op": None,
+        "arp_hwsrc": None,
+        "arp_hwdst": None,
+        "arp_psrc": None,
+        "arp_pdst": None,
+
+        # DNS information
         "dns": None,
     }
 
-    # Ethernet metadata
-    if Ether in packet:
-        event["src_mac"] = packet[Ether].src
-        event["dst_mac"] = packet[Ether].dst
+    # --------------------------------------------------
+    # Ethernet Information
+    # --------------------------------------------------
 
-    # ARP metadata
+    if Ether in packet:
+
+        ethernet = packet[Ether]
+
+        packet_event["src_mac"] = ethernet.src
+        packet_event["dst_mac"] = ethernet.dst
+
+    # --------------------------------------------------
+    # ARP Information
+    # --------------------------------------------------
+
     if ARP in packet:
+
         arp = packet[ARP]
 
-        event["protocol"] = "ARP"
-        event["src_ip"] = arp.psrc
-        event["dst_ip"] = arp.pdst
+        packet_event.update({
 
-        event["arp"] = {
-            "operation": int(arp.op),
-            "source_mac": arp.hwsrc,
-            "source_ip": arp.psrc,
-            "destination_mac": arp.hwdst,
-            "destination_ip": arp.pdst,
-        }
+            "src_ip": arp.psrc,
+            "dst_ip": arp.pdst,
 
-    # IPv4 metadata
+            "src_mac": arp.hwsrc,
+            "dst_mac": arp.hwdst,
+
+            "arp_op": int(arp.op),
+
+            "arp_hwsrc": arp.hwsrc,
+            "arp_hwdst": arp.hwdst,
+
+            "arp_psrc": arp.psrc,
+            "arp_pdst": arp.pdst,
+        })
+
+    # --------------------------------------------------
+    # IPv4 Information
+    # --------------------------------------------------
+
     elif IP in packet:
+
         ip = packet[IP]
 
-        event["src_ip"] = ip.src
-        event["dst_ip"] = ip.dst
+        packet_event.update({
 
-        if TCP in packet:
-            event["protocol"] = "TCP"
-            event["src_port"] = int(packet[TCP].sport)
-            event["dst_port"] = int(packet[TCP].dport)
+            "src_ip": ip.src,
+            "dst_ip": ip.dst,
 
-        elif UDP in packet:
-            event["protocol"] = "UDP"
-            event["src_port"] = int(packet[UDP].sport)
-            event["dst_port"] = int(packet[UDP].dport)
+            "ip_version": 4,
+            "ttl": ip.ttl,
+        })
 
-        else:
-            event["protocol"] = "IP"
+    # --------------------------------------------------
+    # IPv6 Information
+    # --------------------------------------------------
 
-    # IPv6 metadata
     elif IPv6 in packet:
-        ipv6 = packet[IPv6]
 
-        event["src_ip"] = ipv6.src
-        event["dst_ip"] = ipv6.dst
-        event["protocol"] = "IPv6"
+        ip = packet[IPv6]
 
-        if TCP in packet:
-            event["protocol"] = "TCP"
-            event["src_port"] = int(packet[TCP].sport)
-            event["dst_port"] = int(packet[TCP].dport)
+        packet_event.update({
 
-        elif UDP in packet:
-            event["protocol"] = "UDP"
-            event["src_port"] = int(packet[UDP].sport)
-            event["dst_port"] = int(packet[UDP].dport)
+            "src_ip": ip.src,
+            "dst_ip": ip.dst,
 
-    else:
-        return None
+            "ip_version": 6,
+            "ttl": ip.hlim,
+        })
 
-    # DNS metadata
-    if DNS in packet:
-        dns = packet[DNS]
+    # --------------------------------------------------
+    # TCP Information
+    # --------------------------------------------------
 
-        dns_data = {
-            "transaction_id": int(dns.id),
-            "is_response": bool(dns.qr),
-            "query_name": None,
-            "query_type": None,
-            "answers": [],
-        }
+    if TCP in packet:
 
-        if dns.qd is not None and isinstance(dns.qd, DNSQR):
-            dns_data["query_name"] = _decode_dns_name(
-                dns.qd.qname
-            )
-            dns_data["query_type"] = int(dns.qd.qtype)
+        tcp = packet[TCP]
 
-        answer = dns.an
-        for _ in range(int(dns.ancount)):
-            if not isinstance(answer, DNSRR):
-                break
+        packet_event.update({
 
-            dns_data["answers"].append({
-                "name": _decode_dns_name(answer.rrname),
-                "type": int(answer.type),
-                "ttl": int(answer.ttl),
-                "data": _decode_dns_name(answer.rdata),
-            })
+            "transport_protocol": "TCP",
 
-            answer = answer.payload
+            "src_port": int(tcp.sport),
+            "dst_port": int(tcp.dport),
 
-        event["dns"] = dns_data
-        event["protocol"] = "DNS"
+            "tcp_flags": str(tcp.flags),
+        })
 
-    return event
+    # --------------------------------------------------
+    # UDP Information
+    # --------------------------------------------------
+
+    elif UDP in packet:
+
+        udp = packet[UDP]
+
+        packet_event.update({
+
+            "transport_protocol": "UDP",
+
+            "src_port": int(udp.sport),
+            "dst_port": int(udp.dport),
+        })
+
+    # --------------------------------------------------
+    # ICMP Information
+    # --------------------------------------------------
+
+    if ICMP in packet:
+
+        icmp = packet[ICMP]
+
+        packet_event.update({
+
+            "icmp_type": int(icmp.type),
+            "icmp_code": int(icmp.code),
+        })
+
+    elif ICMPv6 in packet:
+
+        icmp = packet[ICMPv6]
+
+        packet_event.update({
+
+            "icmp_type": int(icmp.type),
+            "icmp_code": int(icmp.code),
+        })
+
+    # --------------------------------------------------
+    # DNS Information
+    # --------------------------------------------------
+
+    packet_event["dns"] = get_dns_details(packet)
+
+    return packet_event

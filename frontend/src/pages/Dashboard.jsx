@@ -10,6 +10,7 @@ import {
 
 import { useState } from 'react'
 import useEvents from '../hooks/useEvents'
+import { formatEventTimestamp } from "../utils/dateUtils";
 
 export default function Dashboard() {
   const { events, loading, error, refreshEvents } = useEvents()
@@ -59,16 +60,6 @@ export default function Dashboard() {
     } finally {
       setRefreshing(false)
     }
-  }
-
-  const formatTimestamp = (timestamp) => {
-    if (!timestamp) return '-'
-
-    const date = new Date(timestamp)
-
-    if (Number.isNaN(date.getTime())) return '-'
-
-    return date.toLocaleString()
   }
 
   return (
@@ -178,7 +169,7 @@ export default function Dashboard() {
 
                     <td>{event.threat_score}</td>
 
-                    <td>{formatTimestamp(event.timestamp)}</td>
+                    <td>{formatEventTimestamp(event.timestamp)}</td>
                   </tr>
                 ))}
               </tbody>

@@ -1,7 +1,7 @@
 
 import { useMemo, useState } from 'react'
 import useEvents from '../hooks/useEvents'
-
+import { formatEventTimestamp } from "../utils/dateUtils";
 export default function Events() {
   const { events, loading, error, refreshEvents } = useEvents()
   const [severity, setSeverity] = useState('ALL')
@@ -93,7 +93,7 @@ export default function Events() {
                     <td>{event.id}</td>
                     <td>
                       {event.timestamp
-                        ? new Date(event.timestamp).toLocaleString()
+                        ? formatEventTimestamp(event.timestamp)
                         : '-'}
                     </td>
                     <td>{event.event_type}</td>

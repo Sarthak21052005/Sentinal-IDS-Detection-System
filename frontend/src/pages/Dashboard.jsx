@@ -9,12 +9,15 @@ import {
 } from 'lucide-react'
 
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+
 import useEvents from '../hooks/useEvents'
-import { formatEventTimestamp } from "../utils/dateUtils";
+import { formatEventTimestamp } from '../utils/dateUtils'
 
 export default function Dashboard() {
   const { events, loading, error, refreshEvents } = useEvents()
   const [refreshing, setRefreshing] = useState(false)
+  const navigate = useNavigate()
 
   const highEvents = events.filter(
     (event) =>
@@ -60,6 +63,10 @@ export default function Dashboard() {
     } finally {
       setRefreshing(false)
     }
+  }
+
+  const openIncident = (eventId) => {
+    navigate(`/events/${eventId}`)
   }
 
   return (
@@ -143,6 +150,7 @@ export default function Dashboard() {
                 <tr>
                   <th>Event</th>
                   <th>Source IP</th>
+                  <th>Destination IP</th>
                   <th>Protocol</th>
                   <th>Severity</th>
                   <th>Threat Score</th>
@@ -152,10 +160,17 @@ export default function Dashboard() {
 
               <tbody>
                 {events.slice(0, 5).map((event) => (
-                  <tr key={event.id}>
+                  <tr
+                    key={event.id}
+                    onClick={() => openIncident(event.id)}
+                    className="clickable-row"
+                    title="View incident details"
+                  >
                     <td>{event.event_type}</td>
 
                     <td>{event.source_ip || '-'}</td>
+
+                    <td>{event.destination_ip || '-'}</td>
 
                     <td>{event.protocol || '-'}</td>
 
@@ -163,13 +178,15 @@ export default function Dashboard() {
                       <span
                         className={`severity ${event.severity?.toLowerCase()}`}
                       >
-                        {event.severity}
+                        {event.severity || 'INFO'}
                       </span>
                     </td>
 
-                    <td>{event.threat_score}</td>
+                    <td>{event.threat_score ?? 0}</td>
 
-                    <td>{formatEventTimestamp(event.timestamp)}</td>
+                    <td>
+                      {formatEventTimestamp(event.timestamp)}
+                    </td>
                   </tr>
                 ))}
               </tbody>

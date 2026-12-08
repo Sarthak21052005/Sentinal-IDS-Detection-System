@@ -2,7 +2,6 @@
 import { NavLink } from 'react-router-dom'
 import {
   LayoutDashboard,
-  ShieldAlert,
   Network,
   Activity,
   Settings,
@@ -24,11 +23,6 @@ const navigation = [
     name: 'Network Monitor',
     path: '/network',
     icon: Network,
-  },
-  {
-    name: 'Threat Detection',
-    path: '/threats',
-    icon: ShieldAlert,
   },
   {
     name: 'Settings',

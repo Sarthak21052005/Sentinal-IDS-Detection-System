@@ -7,7 +7,6 @@ from scapy.all import (
     TCP,
     UDP,
     ICMP,
-    ICMPv6,
     ARP,
     DNS,
     DNSQR,
@@ -15,6 +14,7 @@ from scapy.all import (
     Ether,
 )
 
+from scapy.layers.inet6 import _ICMPv6
 
 # --------------------------------------------------
 # Protocol Identification
@@ -38,7 +38,7 @@ def get_protocol(packet):
     if ICMP in packet:
         return "ICMP"
 
-    if ICMPv6 in packet:
+    if _ICMPv6 in packet:
         return "ICMPv6"
 
     if IPv6 in packet:

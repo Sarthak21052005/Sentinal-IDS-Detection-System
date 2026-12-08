@@ -1,0 +1,40 @@
+
+/* Dashboard monitoring status */
+
+.monitoring-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+  padding: 12px 16px;
+  border: 1px solid #1e293b;
+  border-radius: 10px;
+  background: #111c2e;
+}
+
+.monitoring-indicator {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #22c55e;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.monitoring-frequency {
+  color: #64748b;
+  font-size: 12px;
+}
+
+/* Dashboard refresh animation */
+
+.spin {
+  animation: sentinal-spin 1s linear infinite;
+}
+
+@keyframes sentinal-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

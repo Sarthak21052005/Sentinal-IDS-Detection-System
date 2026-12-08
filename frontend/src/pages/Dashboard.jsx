@@ -4,17 +4,20 @@ import {
   ShieldAlert,
   ShieldCheck,
   AlertTriangle,
+  RefreshCw,
+  Radio,
 } from 'lucide-react'
 
+import { useState } from 'react'
 import useEvents from '../hooks/useEvents'
 
 export default function Dashboard() {
   const { events, loading, error, refreshEvents } = useEvents()
+  const [refreshing, setRefreshing] = useState(false)
 
   const highEvents = events.filter(
-    (event) => ['HIGH', 'CRITICAL'].includes(
-      event.severity?.toUpperCase()
-    )
+    (event) =>
+      ['HIGH', 'CRITICAL'].includes(event.severity?.toUpperCase())
   ).length
 
   const mediumEvents = events.filter(
@@ -48,6 +51,26 @@ export default function Dashboard() {
     },
   ]
 
+  const handleRefresh = async () => {
+    setRefreshing(true)
+
+    try {
+      await refreshEvents()
+    } finally {
+      setRefreshing(false)
+    }
+  }
+
+  const formatTimestamp = (timestamp) => {
+    if (!timestamp) return '-'
+
+    const date = new Date(timestamp)
+
+    if (Number.isNaN(date.getTime())) return '-'
+
+    return date.toLocaleString()
+  }
+
   return (
     <div className="page-content">
       <div className="page-heading">
@@ -58,11 +81,26 @@ export default function Dashboard() {
 
         <button
           className="primary-button"
-          onClick={refreshEvents}
-          disabled={loading}
+          onClick={handleRefresh}
+          disabled={loading || refreshing}
         >
-          Refresh Events
+          <RefreshCw
+            size={16}
+            className={refreshing ? 'spin' : ''}
+          />
+          {refreshing ? 'Refreshing...' : 'Refresh Events'}
         </button>
+      </div>
+
+      <div className="monitoring-status">
+        <div className="monitoring-indicator">
+          <Radio size={17} />
+          <span>Live Event Monitoring</span>
+        </div>
+
+        <span className="monitoring-frequency">
+          Auto-refresh every 5 seconds
+        </span>
       </div>
 
       {error && (
@@ -95,7 +133,9 @@ export default function Dashboard() {
         <div className="section-heading">
           <div>
             <h3>Recent Security Events</h3>
-            <p>Latest records retrieved from FastAPI.</p>
+            <p>
+              Latest security events retrieved from the SENTINAL backend.
+            </p>
           </div>
         </div>
 
@@ -115,6 +155,7 @@ export default function Dashboard() {
                   <th>Protocol</th>
                   <th>Severity</th>
                   <th>Threat Score</th>
+                  <th>Timestamp</th>
                 </tr>
               </thead>
 
@@ -122,14 +163,22 @@ export default function Dashboard() {
                 {events.slice(0, 5).map((event) => (
                   <tr key={event.id}>
                     <td>{event.event_type}</td>
+
                     <td>{event.source_ip || '-'}</td>
+
                     <td>{event.protocol || '-'}</td>
+
                     <td>
-                      <span className={`severity ${event.severity?.toLowerCase()}`}>
+                      <span
+                        className={`severity ${event.severity?.toLowerCase()}`}
+                      >
                         {event.severity}
                       </span>
                     </td>
+
                     <td>{event.threat_score}</td>
+
+                    <td>{formatTimestamp(event.timestamp)}</td>
                   </tr>
                 ))}
               </tbody>

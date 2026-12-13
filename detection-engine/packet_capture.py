@@ -10,7 +10,7 @@ from scapy.all import sniff, get_if_list, AsyncSniffer
 
 
 # --------------------------------------------------
-# Project Import Configuration
+# PROJECT IMPORT CONFIGURATION
 # --------------------------------------------------
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -24,7 +24,7 @@ from detection_engine import DetectionEngine
 
 
 # --------------------------------------------------
-# Logging Configuration
+# LOGGING
 # --------------------------------------------------
 
 logging.basicConfig(
@@ -36,7 +36,7 @@ logger = logging.getLogger("SENTINAL.PacketCapture")
 
 
 # --------------------------------------------------
-# Packet Capture Class
+# PACKET CAPTURE
 # --------------------------------------------------
 
 class PacketCapture:
@@ -51,35 +51,45 @@ class PacketCapture:
         self.interface = interface
         self.packet_count = 0
 
-        # Shared detection engine across monitored interfaces.
         self.detection_engine = (
             detection_engine
             if detection_engine is not None
             else DetectionEngine()
         )
 
-        # Shared traffic monitor across monitored interfaces.
         self.traffic_monitor = traffic_monitor
 
-        # Background capture instance.
         self.sniffer = None
 
-        # Protect packet counter during concurrent processing.
         self.counter_lock = threading.Lock()
 
     # --------------------------------------------------
-    # Process Captured Packet
+    # SANITIZE PACKET
+    # --------------------------------------------------
+
+    @staticmethod
+    def sanitize_event(event):
+        """
+        Remove sensitive application payload before
+        traffic monitoring, logging and broadcasting.
+        """
+
+        safe_event = {
+            key: value
+            for key, value in event.items()
+            if key != "application_payload"
+        }
+
+        return safe_event
+
+    # --------------------------------------------------
+    # PROCESS CAPTURED PACKET
     # --------------------------------------------------
 
     def process_captured_packet(self, packet):
-        """
-        Normalize a captured packet, add it to the live traffic
-        monitor, and run security detection.
-        """
 
         try:
 
-            # Normalize packet and attach interface information.
             event = process_packet(
                 packet,
                 interface=self.interface
@@ -88,44 +98,34 @@ class PacketCapture:
             if event is None:
                 return
 
-            # Update packet counter safely.
             with self.counter_lock:
-
                 self.packet_count += 1
                 current_count = self.packet_count
 
-            # --------------------------------------------------
-            # Add Packet to Live Traffic Monitor
-            # --------------------------------------------------
+            # First run detection while transient payload
+            # is still available.
+            security_events = self.detection_engine.process_packet(
+                event
+            )
 
+            # Remove payload before exposing packet elsewhere.
+            safe_event = self.sanitize_event(event)
+
+            # Add sanitized packet to live traffic monitor.
             if self.traffic_monitor is not None:
+                self.traffic_monitor.add_packet(safe_event)
 
-                self.traffic_monitor.add_packet(event)
-
-            # --------------------------------------------------
-            # Log Captured Packet
-            # --------------------------------------------------
-
-            protocol = event.get("protocol", "UNKNOWN")
-            source_ip = event.get("src_ip") or "-"
-            destination_ip = event.get("dst_ip") or "-"
-
+            # Packet logging.
             logger.info(
                 "Packet #%s | Interface: %s | %s | %s -> %s",
                 current_count,
                 self.interface,
-                protocol,
-                source_ip,
-                destination_ip
+                safe_event.get("protocol", "UNKNOWN"),
+                safe_event.get("src_ip") or "-",
+                safe_event.get("dst_ip") or "-"
             )
 
-            # --------------------------------------------------
-            # Run Security Detection
-            # --------------------------------------------------
-
-            security_events = self.detection_engine.process_packet(event)
-
-            # DetectionEngine returns a list of saved events.
+            # Security alerts.
             for security_event in security_events:
 
                 logger.warning(
@@ -137,13 +137,10 @@ class PacketCapture:
                     security_event.get("database_id")
                 )
 
-            # --------------------------------------------------
-            # Debug Packet Information
-            # --------------------------------------------------
-
+            # Debug logging without sensitive payload.
             logger.debug(
                 "Normalized packet: %s",
-                json.dumps(event, indent=2, default=str)
+                json.dumps(safe_event, indent=2, default=str)
             )
 
         except Exception:
@@ -154,11 +151,10 @@ class PacketCapture:
             )
 
     # --------------------------------------------------
-    # Validate Network Interface
+    # VALIDATE INTERFACE
     # --------------------------------------------------
 
     def _validate_interface(self):
-        """Verify that the requested network interface exists."""
 
         available_interfaces = get_if_list()
 
@@ -170,15 +166,10 @@ class PacketCapture:
             )
 
     # --------------------------------------------------
-    # Start Background Capture
+    # START BACKGROUND CAPTURE
     # --------------------------------------------------
 
     def start_background(self):
-        """
-        Start non-blocking packet capture.
-
-        Used by FastAPI lifespan.
-        """
 
         self._validate_interface()
 
@@ -207,7 +198,7 @@ class PacketCapture:
             self.sniffer.start()
 
             logger.info(
-                "Background packet capture started on %s",
+                "Background capture started on %s",
                 self.interface
             )
 
@@ -216,18 +207,17 @@ class PacketCapture:
             self.sniffer = None
 
             logger.exception(
-                "Could not start packet capture on %s",
+                "Could not start capture on %s",
                 self.interface
             )
 
             raise
 
     # --------------------------------------------------
-    # Stop Background Capture
+    # STOP BACKGROUND CAPTURE
     # --------------------------------------------------
 
     def stop_background(self):
-        """Stop background packet capture gracefully."""
 
         if self.sniffer is None:
             return
@@ -235,25 +225,14 @@ class PacketCapture:
         if self.sniffer.running:
 
             logger.info(
-                "Stopping packet capture on %s",
+                "Stopping capture on %s",
                 self.interface
             )
 
-            try:
-
-                self.sniffer.stop()
-
-            except Exception:
-
-                logger.exception(
-                    "Error stopping packet capture on %s",
-                    self.interface
-                )
-
-                raise
+            self.sniffer.stop()
 
         logger.info(
-            "Capture stopped on %s. Total packets processed: %s",
+            "Capture stopped on %s. Total packets: %s",
             self.interface,
             self.packet_count
         )
@@ -261,28 +240,16 @@ class PacketCapture:
         self.sniffer = None
 
     # --------------------------------------------------
-    # Standalone Blocking Capture
+    # STANDALONE CAPTURE
     # --------------------------------------------------
 
     def start_capture(self, count=0):
-        """
-        Start blocking packet capture.
-
-        Used by the standalone CLI.
-
-        count=0 means unlimited capture.
-        """
 
         self._validate_interface()
 
         logger.info(
-            "Starting SENTINAL packet capture on %s",
+            "Starting SENTINAL capture on %s",
             self.interface
-        )
-
-        logger.info(
-            "Capture limit: %s",
-            count if count > 0 else "Unlimited"
         )
 
         try:
@@ -296,13 +263,12 @@ class PacketCapture:
 
         except KeyboardInterrupt:
 
-            logger.info("Packet capture stopped by user.")
+            logger.info("Capture stopped by user.")
 
         except PermissionError:
 
             logger.exception(
-                "Permission denied. Packet capture requires "
-                "appropriate network capture privileges."
+                "Packet capture requires appropriate privileges."
             )
 
             raise
@@ -310,13 +276,13 @@ class PacketCapture:
         finally:
 
             logger.info(
-                "Capture stopped. Total packets processed: %s",
+                "Capture stopped. Total packets: %s",
                 self.packet_count
             )
 
 
 # --------------------------------------------------
-# Command-Line Interface
+# COMMAND LINE
 # --------------------------------------------------
 
 def main():
@@ -327,15 +293,13 @@ def main():
 
     parser.add_argument(
         "--interface",
-        default="enp0s8",
-        help="Network interface to monitor"
+        default="enp0s8"
     )
 
     parser.add_argument(
         "--count",
         type=int,
-        default=0,
-        help="Number of packets to capture (0 = unlimited)"
+        default=0
     )
 
     args = parser.parse_args()

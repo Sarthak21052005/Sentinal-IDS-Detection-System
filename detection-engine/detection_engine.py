@@ -5,6 +5,8 @@ import time
 from pathlib import Path
 import importlib.util
 
+from protocol_detection import ProtocolDetectionEngine
+
 
 # --------------------------------------------------
 # Load Event Logger
@@ -25,73 +27,81 @@ save_security_event = event_logger.save_security_event
 
 
 # --------------------------------------------------
-# Threat Scoring
+# THREAT SCORING
 # --------------------------------------------------
 
 class ThreatScoring:
-    """
-    Centralized threat scoring and severity classification.
-    """
+
+    RULE_PROFILES = {
+        "ARP_SPOOFING_SUSPECTED": (85, 90),
+        "TCP_PORT_SCAN": (75, 90),
+        "TCP_HIGH_CONNECTION_RATE": (65, 85),
+        "HTTP_SUSPICIOUS_METHOD": (55, 85),
+        "HTTP_PATH_TRAVERSAL": (85, 95),
+        "FTP_BRUTE_FORCE_SUSPECTED": (85, 90),
+        "SMTP_BRUTE_FORCE_SUSPECTED": (85, 90),
+    }
 
     @staticmethod
-    def calculate_score(event_type):
+    def calculate_score(
+        event_type,
+        confidence=80,
+        frequency=50,
+        context=50
+    ):
+        behaviour, default_confidence = (
+            ThreatScoring.RULE_PROFILES.get(
+                event_type,
+                (30, 50)
+            )
+        )
 
-        scores = {
-            "ARP_SPOOFING_SUSPECTED": 85,
-            "DNS_ANOMALY_SUSPECTED": 70,
-            "SIGNATURE_MATCH": 75,
-            "SUSPICIOUS_ACTIVITY": 50,
-        }
+        evidence = max(0, min(100, confidence))
+        frequency = max(0, min(100, frequency))
+        context = max(0, min(100, context))
 
-        return scores.get(event_type, 10)
+        score = (
+            behaviour * 0.40
+            + evidence * 0.30
+            + frequency * 0.20
+            + context * 0.10
+        )
+
+        return round(max(0, min(100, score)), 2)
 
     @staticmethod
     def get_severity(score):
 
-        if score >= 90:
+        if score >= 80:
             return "CRITICAL"
-
-        elif score >= 70:
+        elif score >= 60:
             return "HIGH"
-
         elif score >= 40:
             return "MEDIUM"
-
         elif score >= 20:
             return "LOW"
-
-        else:
-            return "INFO"
+        return "INFO"
 
 
 # --------------------------------------------------
-# Detection Engine
+# DETECTION ENGINE
 # --------------------------------------------------
 
 class DetectionEngine:
-    """
-    Central detection engine for SENTINAL.
-
-    Maintains interface-specific ARP mappings and
-    generates security events for conflicting ARP replies.
-    """
 
     def __init__(self, conflict_alert_cooldown=60):
 
-        # Key format: (interface, IP address)
         self.arp_table = {}
-
-        # Key format:
-        # (interface, IP, previous MAC, observed MAC)
-        # Value: last alert time (monotonic clock)
         self.reported_conflicts = {}
 
         self.conflict_alert_cooldown = conflict_alert_cooldown
 
         self.lock = threading.Lock()
 
+        self.protocol_engine = ProtocolDetectionEngine()
+
     # --------------------------------------------------
-    # Security Event Creation
+    # EVENT CREATION
     # --------------------------------------------------
 
     def create_security_event(
@@ -101,24 +111,31 @@ class DetectionEngine:
         detection_method,
         description,
         previous_mac=None,
-        observed_mac=None
+        observed_mac=None,
+        confidence=80
     ):
-        """
-        Construct a security event using normalized
-        packet metadata.
-        """
 
-        score = ThreatScoring.calculate_score(event_type)
+        score = ThreatScoring.calculate_score(
+            event_type,
+            confidence=confidence
+        )
+
         severity = ThreatScoring.get_severity(score)
 
+        # Never store application payload.
+        safe_packet = {
+            key: value
+            for key, value in packet_event.items()
+            if key != "application_payload"
+        }
+
         packet_details = json.dumps(
-            packet_event,
+            safe_packet,
             default=str
         )
 
         return {
             "timestamp": packet_event.get("timestamp"),
-
             "event_type": event_type,
 
             "source_ip": packet_event.get("src_ip"),
@@ -153,28 +170,14 @@ class DetectionEngine:
         }
 
     # --------------------------------------------------
-    # ARP Spoofing Detection
+    # ARP SPOOFING
     # --------------------------------------------------
 
     def detect_arp_spoofing(self, packet_event):
-        """
-        Detect conflicting IP-to-MAC mappings from ARP replies.
-
-        Mappings are maintained separately for each interface.
-
-        The first observed mapping becomes a learned baseline.
-        Conflicting advertisements generate security events.
-
-        IMPORTANT:
-        A conflicting MAC does not automatically replace the
-        learned baseline. This prevents an observed conflict
-        from silently becoming the new trusted mapping.
-        """
 
         if packet_event.get("protocol") != "ARP":
             return None
 
-        # Process ARP replies only.
         if packet_event.get("arp_op") != 2:
             return None
 
@@ -187,26 +190,17 @@ class DetectionEngine:
 
         normalized_mac = source_mac.strip().lower()
 
-        if not normalized_mac:
-            return None
-
-        # Interface-specific mapping key.
         mapping_key = (interface, source_ip)
-
         current_time = time.monotonic()
 
         with self.lock:
 
             previous_mac = self.arp_table.get(mapping_key)
 
-            # First observation: learn the baseline.
             if previous_mac is None:
-
                 self.arp_table[mapping_key] = normalized_mac
-
                 return None
 
-            # Same MAC: legitimate matching observation.
             if previous_mac == normalized_mac:
                 return None
 
@@ -221,7 +215,6 @@ class DetectionEngine:
                 conflict_key
             )
 
-            # Suppress repeated alerts during the cooldown.
             if (
                 last_alert_time is not None
                 and current_time - last_alert_time
@@ -229,10 +222,7 @@ class DetectionEngine:
             ):
                 return None
 
-            # Record the alert time.
             self.reported_conflicts[conflict_key] = current_time
-
-            # Do NOT overwrite the original baseline here.
 
         description = (
             f"Conflicting MAC advertisement detected for IP "
@@ -242,44 +232,53 @@ class DetectionEngine:
         )
 
         return self.create_security_event(
-            packet_event=packet_event,
-            event_type="ARP_SPOOFING_SUSPECTED",
-            detection_method="ARP_MAPPING_CONFLICT",
-            description=description,
-            previous_mac=previous_mac,
-            observed_mac=normalized_mac
+            packet_event,
+            "ARP_SPOOFING_SUSPECTED",
+            "ARP_MAPPING_CONFLICT",
+            description,
+            previous_mac,
+            normalized_mac,
+            confidence=90
         )
 
     # --------------------------------------------------
-    # Run Detection Rules
+    # RUN DETECTION
     # --------------------------------------------------
 
     def detect_packet(self, packet_event):
-        """
-        Run available detection rules against a normalized packet.
-
-        Returns a list because one packet may eventually
-        trigger multiple detection rules.
-        """
 
         detected_events = []
 
+        # Existing ARP detection.
         arp_event = self.detect_arp_spoofing(packet_event)
 
         if arp_event:
             detected_events.append(arp_event)
 
+        # New protocol detection.
+        protocol_alerts = self.protocol_engine.process_packet(
+            packet_event
+        )
+
+        for alert in protocol_alerts:
+
+            event = self.create_security_event(
+                packet_event=packet_event,
+                event_type=alert["event_type"],
+                detection_method=alert["detection_method"],
+                description=alert["description"],
+                confidence=alert.get("confidence", 80)
+            )
+
+            detected_events.append(event)
+
         return detected_events
 
     # --------------------------------------------------
-    # Process and Save Security Events
+    # SAVE EVENTS
     # --------------------------------------------------
 
     def process_packet(self, packet_event):
-        """
-        Process a normalized packet and persist detected
-        security events in the SQLite database.
-        """
 
         detected_events = self.detect_packet(packet_event)
 
@@ -307,8 +306,7 @@ class DetectionEngine:
             except Exception as error:
 
                 print(
-                    f"[EVENT LOGGER ERROR] "
-                    f"Could not save event: {error}",
+                    f"[EVENT LOGGER ERROR] {error}",
                     flush=True
                 )
 
@@ -316,15 +314,11 @@ class DetectionEngine:
 
 
 # --------------------------------------------------
-# Standalone Compatibility
+# STANDALONE COMPATIBILITY
 # --------------------------------------------------
 
 _default_engine = DetectionEngine()
 
 
 def detect_packet(packet_event):
-    """
-    Compatibility function for standalone detection usage.
-    """
-
     return _default_engine.process_packet(packet_event)

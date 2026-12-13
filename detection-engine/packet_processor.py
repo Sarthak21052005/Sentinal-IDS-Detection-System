@@ -12,9 +12,11 @@ from scapy.all import (
     DNSQR,
     DNSRR,
     Ether,
+    Raw,
 )
 
 from scapy.layers.inet6 import _ICMPv6
+
 
 # --------------------------------------------------
 # Protocol Identification
@@ -52,11 +54,7 @@ def get_protocol(packet):
 # --------------------------------------------------
 
 def get_packet_timestamp(packet):
-    """
-    Get the original Scapy packet capture timestamp.
-
-    Falls back to the current UTC time if unavailable.
-    """
+    """Get the original Scapy packet capture timestamp."""
 
     try:
         return datetime.fromtimestamp(
@@ -65,7 +63,6 @@ def get_packet_timestamp(packet):
         ).isoformat()
 
     except (AttributeError, TypeError, ValueError, OverflowError):
-
         return datetime.now(timezone.utc).isoformat()
 
 
@@ -86,7 +83,6 @@ def get_dns_details(packet):
     answers = []
 
     if DNSQR in packet:
-
         query = packet[DNSQR]
 
         query_name = query.qname.decode(
@@ -97,7 +93,6 @@ def get_dns_details(packet):
         query_type = query.qtype
 
     if dns.ancount:
-
         current = dns.an
 
         for _ in range(dns.ancount):
@@ -114,7 +109,6 @@ def get_dns_details(packet):
                 ) else str(current.rrname).rstrip("."),
 
                 "type": current.type,
-
                 "data": str(current.rdata),
             })
 
@@ -131,6 +125,49 @@ def get_dns_details(packet):
 
 
 # --------------------------------------------------
+# Application Payload Extraction
+# --------------------------------------------------
+
+def get_application_payload(packet):
+    """
+    Extract a limited TCP application payload for
+    protocol inspection.
+
+    Used by:
+        HTTP
+        FTP
+        SMTP
+
+    This is packet-level extraction, not TCP stream
+    reassembly. Encrypted traffic is not inspected.
+
+    WARNING:
+        Payload may contain sensitive information.
+        It must never be persisted or broadcast.
+    """
+
+    if TCP not in packet or Raw not in packet:
+        return None
+
+    try:
+        raw_payload = bytes(packet[Raw].load)
+
+        if not raw_payload:
+            return None
+
+        # Limit processing size.
+        raw_payload = raw_payload[:4096]
+
+        return raw_payload.decode(
+            "utf-8",
+            errors="replace"
+        )
+
+    except (TypeError, ValueError, AttributeError):
+        return None
+
+
+# --------------------------------------------------
 # Main Packet Processor
 # --------------------------------------------------
 
@@ -138,15 +175,12 @@ def process_packet(packet, interface=None):
     """
     Convert a Scapy packet into normalized SENTINAL metadata.
 
-    Args:
-        packet: Captured Scapy packet.
-        interface: Network interface on which it was captured.
-
     Returns:
-        Normalized packet dictionary, or None for unsupported packets.
+        Normalized packet dictionary, or None for
+        unsupported packets.
     """
 
-    # Currently support ARP, IPv4 and IPv6 packets.
+    # Support ARP, IPv4 and IPv6.
     if not (
         packet.haslayer(IP)
         or packet.haslayer(IPv6)
@@ -197,6 +231,9 @@ def process_packet(packet, interface=None):
 
         # DNS information
         "dns": None,
+
+        # Transient application inspection
+        "application_payload": None,
     }
 
     # --------------------------------------------------
@@ -287,6 +324,11 @@ def process_packet(packet, interface=None):
             "tcp_flags": str(tcp.flags),
         })
 
+        # Extract application payload for detection.
+        packet_event["application_payload"] = (
+            get_application_payload(packet)
+        )
+
     # --------------------------------------------------
     # UDP Information
     # --------------------------------------------------
@@ -303,7 +345,6 @@ def process_packet(packet, interface=None):
             "dst_port": int(udp.dport),
         })
 
-
     # --------------------------------------------------
     # ICMP Information
     # --------------------------------------------------
@@ -313,6 +354,7 @@ def process_packet(packet, interface=None):
         icmp = packet[ICMP]
 
         packet_event.update({
+
             "icmp_type": int(icmp.type),
             "icmp_code": int(icmp.code),
         })
@@ -322,10 +364,10 @@ def process_packet(packet, interface=None):
         icmp = packet[_ICMPv6]
 
         packet_event.update({
+
             "icmp_type": int(icmp.type),
             "icmp_code": int(icmp.code),
         })
-
 
     # --------------------------------------------------
     # DNS Information

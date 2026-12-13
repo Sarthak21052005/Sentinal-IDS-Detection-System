@@ -6,14 +6,61 @@ import {
   RefreshCw,
   ShieldAlert,
   Network,
-  Clock,
   Activity,
   Server,
   FileText,
+  Clock,
+  Target,
+  ShieldCheck,
 } from 'lucide-react'
 
 import { getEventById } from '../services/eventService'
 import { formatEventTimestamp } from '../utils/dateUtils'
+
+const DETECTION_INFO = {
+  TCP_PORT_SCAN: {
+    label: 'TCP Port Scan',
+    protocol: 'TCP',
+    explanation:
+      'The source contacted 12 or more unique destination TCP ports on the same destination within a 10-second window.',
+  },
+  TCP_HIGH_CONNECTION_RATE: {
+    label: 'TCP High Connection Rate',
+    protocol: 'TCP',
+    explanation:
+      'The source generated at least 40 TCP SYN packets within a 10-second window.',
+  },
+  HTTP_SUSPICIOUS_METHOD: {
+    label: 'HTTP Suspicious Method',
+    protocol: 'HTTP',
+    explanation:
+      'A TRACE or TRACK HTTP request method was observed in a plaintext packet payload.',
+  },
+  HTTP_PATH_TRAVERSAL: {
+    label: 'HTTP Path Traversal',
+    protocol: 'HTTP',
+    explanation:
+      'The HTTP request path contained a pattern associated with directory traversal or sensitive file access.',
+  },
+  FTP_BRUTE_FORCE_SUSPECTED: {
+    label: 'FTP Brute Force Suspected',
+    protocol: 'FTP',
+    explanation:
+      'At least five FTP authentication failure responses beginning with 530 were observed within 60 seconds.',
+  },
+  SMTP_BRUTE_FORCE_SUSPECTED: {
+    label: 'SMTP Brute Force Suspected',
+    protocol: 'SMTP',
+    explanation:
+      'At least five SMTP authentication failure responses beginning with 535 or 534 were observed within 60 seconds.',
+  },
+  ARP_SPOOFING_SUSPECTED: {
+    label: 'ARP Spoofing Suspected',
+    protocol: 'ARP',
+    explanation:
+      'An IP address previously associated with one MAC address was observed advertising a different MAC address on the same interface.',
+  },
+}
 
 function DetailField({ label, value }) {
   return (
@@ -43,6 +90,20 @@ function DetailSection({ title, icon: Icon, children }) {
   )
 }
 
+function getSeverityClass(severity) {
+  return (severity || 'INFO').toLowerCase()
+}
+
+function getPacketDetails(packetDetails) {
+  if (!packetDetails) return null
+
+  try {
+    return JSON.stringify(JSON.parse(packetDetails), null, 2)
+  } catch {
+    return String(packetDetails)
+  }
+}
+
 export default function IncidentDetails() {
   const { eventId } = useParams()
   const navigate = useNavigate()
@@ -59,9 +120,7 @@ export default function IncidentDetails() {
       const data = await getEventById(eventId)
       setEvent(data)
     } catch (err) {
-      setError(
-        err.message || 'Unable to load incident details.'
-      )
+      setError(err.message || 'Unable to load incident details.')
       setEvent(null)
     } finally {
       setLoading(false)
@@ -69,22 +128,31 @@ export default function IncidentDetails() {
   }
 
   useEffect(() => {
-    fetchIncident()
-  }, [eventId])
+    let active = true
 
-  const getPacketDetails = () => {
-    if (!event?.packet_details) return null
+    const load = async () => {
+      setLoading(true)
+      setError('')
 
-    try {
-      return JSON.stringify(
-        JSON.parse(event.packet_details),
-        null,
-        2
-      )
-    } catch {
-      return event.packet_details
+      try {
+        const data = await getEventById(eventId)
+        if (active) setEvent(data)
+      } catch (err) {
+        if (active) {
+          setError(err.message || 'Unable to load incident details.')
+          setEvent(null)
+        }
+      } finally {
+        if (active) setLoading(false)
+      }
     }
-  }
+
+    load()
+
+    return () => {
+      active = false
+    }
+  }, [eventId])
 
   if (loading) {
     return (
@@ -116,10 +184,7 @@ export default function IncidentDetails() {
           {error || 'Security event not found.'}
         </div>
 
-        <button
-          className="primary-button"
-          onClick={fetchIncident}
-        >
+        <button className="primary-button" onClick={fetchIncident}>
           <RefreshCw size={16} />
           Retry
         </button>
@@ -127,8 +192,19 @@ export default function IncidentDetails() {
     )
   }
 
+  const score = Math.max(
+    0,
+    Math.min(100, Number(event.threat_score) || 0)
+  )
+
+  const detection = DETECTION_INFO[event.event_type]
+  const packetDetails = getPacketDetails(event.packet_details)
+
+  const displayProtocol =
+    detection?.protocol || event.protocol || '-'
+
   return (
-    <div className="page-content">
+    <div className="page-content incident-page">
       <div className="page-heading">
         <div>
           <button
@@ -140,13 +216,10 @@ export default function IncidentDetails() {
           </button>
 
           <h2>Incident #{event.id}</h2>
-          <p>Detailed investigation of the detected security event.</p>
+          <p>Security incident investigation and threat assessment.</p>
         </div>
 
-        <button
-          className="secondary-button"
-          onClick={fetchIncident}
-        >
+        <button className="secondary-button" onClick={fetchIncident}>
           <RefreshCw size={16} />
           Refresh
         </button>
@@ -161,14 +234,14 @@ export default function IncidentDetails() {
             </div>
 
             <div>
-              <h3>{event.event_type}</h3>
+              <h3>
+                {detection?.label || event.event_type}
+              </h3>
               <p>Security Event ID: {event.id}</p>
             </div>
           </div>
 
-          <span
-            className={`severity ${(event.severity || 'INFO').toLowerCase()}`}
-          >
+          <span className={`severity ${getSeverityClass(event.severity)}`}>
             {event.severity || 'INFO'}
           </span>
         </div>
@@ -176,12 +249,12 @@ export default function IncidentDetails() {
         <div className="incident-summary-grid">
           <div>
             <span>Threat Score</span>
-            <strong>{event.threat_score ?? 0}/100</strong>
+            <strong>{score}/100</strong>
           </div>
 
           <div>
-            <span>Protocol</span>
-            <strong>{event.protocol || '-'}</strong>
+            <span>Detection Protocol</span>
+            <strong>{displayProtocol}</strong>
           </div>
 
           <div>
@@ -191,11 +264,49 @@ export default function IncidentDetails() {
 
           <div>
             <span>Timestamp</span>
-            <strong>
-              {formatEventTimestamp(event.timestamp)}
-            </strong>
+            <strong>{formatEventTimestamp(event.timestamp)}</strong>
           </div>
         </div>
+
+        <div className="incident-score-section">
+          <div className="incident-score-label">
+            <span>Threat Assessment Score</span>
+            <strong>{score}%</strong>
+          </div>
+
+          <div
+            className="incident-score-track"
+            role="progressbar"
+            aria-label="Threat score"
+            aria-valuenow={score}
+            aria-valuemin={0}
+            aria-valuemax={100}
+          >
+            <div
+              className={`incident-score-fill ${getSeverityClass(event.severity)}`}
+              style={{ width: `${score}%` }}
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* Detection Explanation */}
+      <section className="content-card incident-explanation">
+        <div className="incident-section-heading">
+          <Target size={19} />
+          <h3>Why Was This Event Detected?</h3>
+        </div>
+
+        <p>
+          {event.description || 'No detection description was provided.'}
+        </p>
+
+        {detection && (
+          <div className="incident-rule-explanation">
+            <span>Detection rule explanation</span>
+            <p>{detection.explanation}</p>
+          </div>
+        )}
       </section>
 
       {/* Network Information */}
@@ -204,36 +315,71 @@ export default function IncidentDetails() {
         <DetailField label="Destination IP" value={event.destination_ip} />
         <DetailField label="Source MAC" value={event.source_mac} />
         <DetailField label="Destination MAC" value={event.destination_mac} />
-        <DetailField label="Protocol" value={event.protocol} />
+        <DetailField label="Protocol" value={displayProtocol} />
         <DetailField label="Network Interface" value={event.interface} />
         <DetailField label="Source Port" value={event.source_port} />
         <DetailField label="Destination Port" value={event.destination_port} />
-        <DetailField label="Packet Size" value={
-          event.packet_size != null
-            ? `${event.packet_size} bytes`
-            : null
-        } />
+        <DetailField
+          label="Packet Size"
+          value={
+            event.packet_size != null
+              ? `${event.packet_size} bytes`
+              : null
+          }
+        />
       </DetailSection>
 
       {/* ARP Information */}
-      <DetailSection title="ARP Information" icon={Server}>
-        <DetailField label="ARP Operation" value={event.arp_operation} />
-        <DetailField label="Previous MAC" value={event.previous_mac} />
-        <DetailField label="Observed MAC" value={event.observed_mac} />
-      </DetailSection>
+      {(event.arp_operation != null ||
+        event.previous_mac ||
+        event.observed_mac) && (
+        <DetailSection title="ARP Evidence" icon={Server}>
+          <DetailField label="ARP Operation" value={event.arp_operation} />
+          <DetailField label="Previous MAC" value={event.previous_mac} />
+          <DetailField label="Observed MAC" value={event.observed_mac} />
+        </DetailSection>
+      )}
 
       {/* Detection Information */}
       <DetailSection title="Detection Information" icon={Activity}>
         <DetailField label="Event Type" value={event.event_type} />
         <DetailField label="Detection Method" value={event.detection_method} />
-        <DetailField label="Threat Score" value={event.threat_score} />
+        <DetailField label="Threat Score" value={`${score}/100`} />
         <DetailField label="Severity" value={event.severity} />
+        <DetailField label="Protocol Family" value={displayProtocol} />
 
         <div className="incident-description">
-          <span className="incident-field-label">Description</span>
+          <span className="incident-field-label">Backend Description</span>
           <p>{event.description || 'No description available.'}</p>
         </div>
       </DetailSection>
+
+      {/* Threat Scoring Explanation */}
+      <section className="content-card incident-scoring-card">
+        <div className="incident-section-heading">
+          <ShieldCheck size={19} />
+          <h3>Threat Scoring Methodology</h3>
+        </div>
+
+        <p>
+          The detection engine uses a weighted scoring model based on
+          behaviour, evidence confidence, frequency and context.
+        </p>
+
+        <div className="incident-weight-grid">
+          <div><strong>40%</strong><span>Behaviour</span></div>
+          <div><strong>30%</strong><span>Evidence</span></div>
+          <div><strong>20%</strong><span>Frequency</span></div>
+          <div><strong>10%</strong><span>Context</span></div>
+        </div>
+
+        <p className="scoring-note">
+          The current backend uses a default frequency value of 50 and
+          context value of 50. Individual component scores are not stored
+          in the event record, so this page displays the final calculated
+          score only.
+        </p>
+      </section>
 
       {/* Response Information */}
       <DetailSection title="Response Information" icon={ShieldAlert}>
@@ -241,22 +387,25 @@ export default function IncidentDetails() {
         <DetailField label="Response Status" value={event.response_status} />
       </DetailSection>
 
-      {/* Raw Packet Information */}
+      {/* Packet Details */}
       <section className="content-card incident-section">
         <div className="incident-section-heading">
           <FileText size={19} />
-          <h3>Raw Packet Details</h3>
+          <h3>Sanitized Packet Details</h3>
         </div>
 
-        {getPacketDetails() ? (
-          <pre className="packet-details">
-            {getPacketDetails()}
-          </pre>
+        {packetDetails ? (
+          <pre className="packet-details">{packetDetails}</pre>
         ) : (
           <p className="muted-text">
-            No raw packet details are available for this event.
+            No packet details are available for this event.
           </p>
         )}
+
+        <p className="scoring-note">
+          Application payload content is intentionally excluded from
+          persisted security event details.
+        </p>
       </section>
     </div>
   )

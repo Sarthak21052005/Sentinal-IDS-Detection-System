@@ -38,3 +38,136 @@
     transform: rotate(360deg);
   }
 }
+
+
+/* =========================================
+   ENHANCED SECURITY DASHBOARD
+========================================= */
+
+.dashboard-page {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.dashboard-stats-grid {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin-bottom: 0;
+}
+
+.dashboard-section {
+  min-width: 0;
+}
+
+.protocol-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.protocol-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid #1e293b;
+  border-radius: 10px;
+  background: #111c2e;
+}
+
+.protocol-card-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 9px;
+  background: #172554;
+  color: #60a5fa;
+}
+
+.protocol-card > div:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.protocol-card span {
+  color: #94a3b8;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.protocol-card strong {
+  color: #f8fafc;
+  font-size: 22px;
+}
+
+.protocol-card small {
+  color: #64748b;
+  font-size: 10px;
+}
+
+.detection-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 17px;
+}
+
+.detection-bar-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.detection-bar-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: #cbd5e1;
+  font-size: 12px;
+}
+
+.detection-bar-label strong {
+  color: #f8fafc;
+}
+
+.detection-bar-track {
+  width: 100%;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #1e293b;
+}
+
+.detection-bar-fill {
+  height: 100%;
+  min-width: 3px;
+  border-radius: 10px;
+  background: #3b82f6;
+  transition: width 0.3s ease;
+}
+
+@media (max-width: 1200px) {
+  .dashboard-stats-grid,
+  .protocol-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 700px) {
+  .dashboard-stats-grid,
+  .protocol-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 420px) {
+  .dashboard-stats-grid,
+  .protocol-grid {
+    grid-template-columns: 1fr;
+  }
+}

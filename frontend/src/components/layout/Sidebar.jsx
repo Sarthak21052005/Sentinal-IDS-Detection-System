@@ -6,6 +6,7 @@ import {
   Activity,
   Settings,
   ShieldCheck,
+  ShieldAlert,
 } from 'lucide-react'
 
 const navigation = [
@@ -18,6 +19,11 @@ const navigation = [
     name: 'Security Events',
     path: '/events',
     icon: Activity,
+  },
+  {
+    name: 'Threat Detection',
+    path: '/threat-detection',
+    icon: ShieldAlert,
   },
   {
     name: 'Network Monitor',
@@ -72,7 +78,7 @@ export default function Sidebar() {
       <div className="sidebar-footer">
         <div className="sidebar-version">
           <span className="status-dot" />
-          <span>Phase 1 Development</span>
+          <span>Phase 2 Development</span>
         </div>
 
         <p>SENTINAL IDS v1.0</p>

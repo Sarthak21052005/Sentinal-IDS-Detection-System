@@ -7,7 +7,17 @@ import importlib.util
 
 from protocol_detection import ProtocolDetectionEngine
 
+import sys
 
+ENGINE_DIR = Path(__file__).resolve().parent
+PROJECT_ROOT = ENGINE_DIR.parent
+
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+if str(ENGINE_DIR) not in sys.path:
+    sys.path.insert(0, str(ENGINE_DIR))
+    
 # --------------------------------------------------
 # Load Event Logger
 # --------------------------------------------------

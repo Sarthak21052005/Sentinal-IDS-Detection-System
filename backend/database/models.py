@@ -55,7 +55,7 @@ class SecurityEvent(Base):
         nullable=False,
         index=True
     )
-
+    
     detection_method = Column(String(100), nullable=True)
 
     description = Column(Text, nullable=False)

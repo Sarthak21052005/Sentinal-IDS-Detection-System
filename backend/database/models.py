@@ -1,5 +1,5 @@
 
-from sqlalchemy import Column, Integer, String, DateTime, Text
+from sqlalchemy import Column, Integer, Float, String, DateTime, Text
 from sqlalchemy.sql import func
 
 from backend.database.database import Base
@@ -43,11 +43,11 @@ class SecurityEvent(Base):
     previous_mac = Column(String(17), nullable=True)
     observed_mac = Column(String(17), nullable=True)
 
-    # Complete normalized packet metadata
+    # Packet metadata
     packet_details = Column(Text, nullable=True)
 
     # Threat assessment
-    threat_score = Column(Integer, default=0, nullable=False)
+    threat_score = Column(Float, default=0.0, nullable=False)
 
     severity = Column(
         String(20),

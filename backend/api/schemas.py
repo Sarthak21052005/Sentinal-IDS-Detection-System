@@ -34,7 +34,7 @@ class SecurityEventBase(BaseModel):
     packet_details: Optional[str] = None
 
     # Threat assessment
-    threat_score: int = 0
+    threat_score: float = 0.0
     severity: str = "INFO"
 
     detection_method: Optional[str] = None
@@ -57,8 +57,5 @@ class SecurityEventResponse(SecurityEventBase):
 
 
 class SecurityEventDetailResponse(SecurityEventResponse):
-    """
-    Detailed representation of an individual security incident.
-    """
-
+    """Detailed representation of an individual security incident."""
     pass
